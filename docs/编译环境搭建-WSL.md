@@ -64,13 +64,7 @@ test -f mico-os/makefiles/Makefile
 
 成功时日志应出现 `Build complete`，随后打印 `dist/FX_A1_v<版本>.bin`。这个文件包含 WPA2 内核和应用。版本号取自 `a1/main.c`，选择 Firefly 或关闭 DHT11 时，文件名分别追加 `-firefly`、`-no-dht11`。
 
-网页 OTA 使用经过 P‑256 打包的 `.ota.bin`。以标准版 V1.21 为例：
-
-```bash
-python3 tools/patch_a1_bemfa_p256.py dist/FX_A1_v1.21.bin dist/FX_A1_v1.21.ota.bin
-```
-
-输出路径须尚未被占用。ST-Link 与网页 OTA 操作见 [发布 README](../README.md)。
+打包自动应用 P‑256 补丁并输出同名 `.ota.bin`。ST-Link 与网页 OTA 操作见 [发布 README](../README.md)。
 
 ## 常见问题
 

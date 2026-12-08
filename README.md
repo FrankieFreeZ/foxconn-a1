@@ -12,18 +12,17 @@
 ./setup.sh
 ./tools/extract_kernel.sh /path/to/compatible-base-firmware.bin
 ./build.sh a1 release_log standard dht11
-python3 tools/patch_a1_bemfa_p256.py dist/FX_A1_v1.21.bin dist/FX_A1_v1.21.ota.bin
 ```
 
-`setup.sh` 获取固定版本 SDK 并设置工具链。内核生成只需一次，来源和校验见 [内核说明](kernel/README.md)。输出版本号来自 `a1/main.c`。P‑256 打包脚本要求输出文件名尚未存在。
+`setup.sh` 获取固定版本 SDK 并设置工具链。内核生成只需一次，来源和校验见 [内核说明](kernel/README.md)。输出版本号来自 `a1/main.c`。打包脚本自动应用 P‑256 补丁，同时生成 `.bin` 和 `.ota.bin`。
 
 - 第三个参数可选 `standard` 或 `firefly`，默认标准版。Firefly 只改变配色，固件只嵌入一套页面。
 - 第四个参数可选 `dht11` 或 `no-dht11`，默认启用。关闭后会移除采样和网页温湿度显示。
-- Firefly 和无传感器构建分别在文件名增加 `-firefly` 和 `-no-dht11`。生成对应 OTA 时沿用同样的后缀。
+- Firefly 和无传感器构建分别在文件名增加 `-firefly` 和 `-no-dht11`。OTA 同样使用对应后缀。
 
 ## 网页 OTA 升级
 
-适用于 A1 能正常启动并打开当前控制页的情况。选择与硬件和网页配色对应的 **`FX_A1_v1.21*.ota.bin`**。带 `-no-dht11` 的版本适用于未接温湿度传感器的设备。
+适用于 A1 能正常启动并打开当前控制页的情况。选择与硬件和网页配色对应的 **`FX_A1_v2.1*.ota.bin`**。带 `-no-dht11` 的版本适用于未接温湿度传感器的设备。
 
 1. 让电脑或手机和 A1 在同一局域网，用当前设备 IP 打开控制页。
 2. 打开「设置 → 固件升级」，选择对应的 `.ota.bin`，点击「上传固件」并确认。
@@ -32,7 +31,7 @@ python3 tools/patch_a1_bemfa_p256.py dist/FX_A1_v1.21.bin dist/FX_A1_v1.21.ota.b
 
 ## ST-Link 烧录
 
-适用于首次刷写兼容固件、设备无法进入网页或 OTA 失败后的恢复。常规烧录只写**分区 2（内核和应用）**。推荐显式指定上面生成的 `.ota.bin`，这样 ST-Link 和网页 OTA 使用同一个含巴法 P‑256 补丁的镜像。普通 `.bin` 也可写入分区 2，但未经 P‑256 打包。
+适用于首次刷写兼容固件、设备无法进入网页或 OTA 失败后的恢复。常规烧录只写**分区 2（内核和应用）**。推荐显式指定上面生成的 `.ota.bin`，这样 ST-Link 和网页 OTA 使用同一个含巴法 P‑256 补丁的镜像。同次构建输出的 `.bin` 与 `.ota.bin` 内容一致。
 
 ### 准备与接线
 
@@ -47,7 +46,7 @@ python3 tools/patch_a1_bemfa_p256.py dist/FX_A1_v1.21.bin dist/FX_A1_v1.21.ota.b
 
 ```bash
 ./flash_stlink.sh --probe
-./flash_stlink.sh dist/FX_A1_v1.21.ota.bin
+./flash_stlink.sh dist/FX_A1_v2.1.ota.bin
 ```
 
 探测时应识别到 SWD 目标，烧录时检查脚本是否成功退出以及日志中的写入结果。Firefly 或无传感器版请把命令里的文件名换成实际包名。
@@ -58,7 +57,7 @@ python3 tools/patch_a1_bemfa_p256.py dist/FX_A1_v1.21.bin dist/FX_A1_v1.21.ota.b
 
 ```powershell
 Set-Location .\STLINK烧录
-.\flash_bin.bat ..\dist\FX_A1_v1.21.ota.bin
+.\flash_bin.bat ..\dist\FX_A1_v2.1.ota.bin
 ```
 
 检查 `log_kernel.txt` 中是否有 `Result: OK`。烧完后关闭低压电源、拔掉 SWD 线，再让 A1 正常上电。打开网页核对版本和配网状态。

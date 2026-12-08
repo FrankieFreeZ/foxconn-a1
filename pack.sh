@@ -3,7 +3,7 @@
 # 用法: ./pack.sh [release|release_log|debug] [standard|firefly] [dht11|no-dht11]
 # 选项须与最近一次同构建类型的编译一致。
 # 可选: 用 A1_KERNEL 指定内核；默认优先使用本地生成的 WPA2 兼容内核
-# 原理: 内核段(0x75000) + 应用段(编译产物 0x75000 之后) + 16字节 MD5
+# 发布镜像自动应用巴法 P-256 补丁，并同时输出 ST-Link 与网页 OTA 文件。
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 BT="${1:-release}"
@@ -27,16 +27,27 @@ OUT="$ROOT/dist/FX_A1_v${VER}${suffix}.bin"
 mkdir -p "$ROOT/dist"
 
 echo "打包内核: $KERNEL"
-python3 - "$KERNEL" "$BUILD" "$OUT" <<'EOF'
+python3 - "$KERNEL" "$BUILD" "$OUT" "$ROOT/tools" <<'EOF'
 import sys, hashlib
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[4])
+from patch_a1_bemfa_p256 import patch_image
 kernel = open(sys.argv[1], 'rb').read()
 build = open(sys.argv[2], 'rb').read()
 OFF = 0x75000
 if len(kernel) > OFF:
     sys.exit("内核文件超过 0x75000")
 body = kernel + b'\xff' * (OFF - len(kernel)) + build[OFF:-16]
-open(sys.argv[3], 'wb').write(body + hashlib.md5(body).digest())
+try:
+    image = patch_image(body + hashlib.md5(body).digest())
+except ValueError as exc:
+    sys.exit(f"发布内核无法应用巴法 P-256 补丁: {exc}")
+output = Path(sys.argv[3])
+output.write_bytes(image)
+output.with_suffix(".ota.bin").write_bytes(image)
 EOF
 
 echo "输出: $OUT ($(stat -c%s "$OUT") 字节)"
-md5sum "$OUT"
+echo "网页 OTA: ${OUT%.bin}.ota.bin"
+md5sum "$OUT" "${OUT%.bin}.ota.bin"

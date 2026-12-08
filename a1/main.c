@@ -18,7 +18,7 @@
 #include "network/a1_wifi.h"
 
 /* 每次发布升级包时递增版本号，网页与打包脚本共用此值。 */
-#define A1_VERSION "1.21"
+#define A1_VERSION "2.1"
 
 const char a1_version[] = A1_VERSION;
 
