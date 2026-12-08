@@ -1,101 +1,41 @@
-# A1 空气净化器固件
+# 悟净 A1 空气净化器固件
 
-适用于斐讯 A1 的 MK3080B 硬件。支持网页控制、Wi-Fi 热点配网、定时、滤芯估算、氛围灯，以及 Home Assistant 和小爱同学双 MQTT 连接。DHT11 温湿度采样可在编译时关闭。
+## 项目介绍
 
-正式版固件可在 [V2.1 下载目录](releases/V2.1/) 获取。
+悟净 A1 是为斐讯 A1 空气净化器（MK3080B）开发的第三方固件，基于 fx-a1-fw 继续开发。控制页直接运行在净化器上。设备连入家庭 Wi-Fi 后，用同一局域网里的手机或电脑打开设备 IP，就能控制净化器，无需安装专用 App。
 
-## 编译固件
+网页可以调节风速、设置定时开关和夜灯时段，也能按运行时间估算滤芯剩余寿命。需要智能联动时，可以接入 Home Assistant 做自动化，或通过巴法云用小爱同学语音控制。
 
-初次搭建环境可参考 [Windows + WSL 编译环境搭建](docs/编译环境搭建-WSL.md)。
+**[下载 V2.1 默认固件](releases/V2.1/FX_A1_v2.1-no-dht11.bin)** · [首次刷机教程](wiki/刷机教程.md) · [Wiki 首页](wiki/Home.md)
 
-在 Linux 或 WSL 中准备 Git、Make、Python 3、ARM GNU 工具链和 Python 2.7。将 ARM 工具链的 `bin` 加入 `PATH`，并用 `GCC_BIN` 指定其绝对路径。MiCO SDK 使用的 Python 2.7 需能通过 `tools/py27/bin/python` 启动。
+首次刷写和后续网页 OTA 均使用上方同一个文件。下载后可对照 [SHA256SUMS](releases/V2.1/SHA256SUMS) 校验。
 
-```bash
-./setup.sh
-./tools/extract_kernel.sh /path/to/compatible-base-firmware.bin
-./build.sh a1 release_log standard dht11
-```
+![悟净 A1 桌面控制页](wiki/assets/home-desktop.png)
 
-`setup.sh` 获取固定版本 SDK 并设置工具链。内核生成只需一次，来源和校验见 [内核说明](kernel/README.md)。输出版本号来自 `a1/main.c`。打包脚本自动应用 P‑256 补丁，同时生成 `.bin` 和 `.ota.bin`。
+## 刷机与使用
 
-- 第三个参数可选 `standard` 或 `firefly`，默认标准版。Firefly 只改变配色，固件只嵌入一套页面。
-- 第四个参数可选 `dht11` 或 `no-dht11`，默认启用。关闭后会移除采样和网页温湿度显示。
-- Firefly 和无传感器构建分别在文件名增加 `-firefly` 和 `-no-dht11`。OTA 同样使用对应后缀。
+- **首次刷机或控制页无法打开**　Windows 用户按[刷机教程](wiki/刷机教程.md)使用 ST-Link 或 J-Link 安装驱动、探测主板并写入固件。Linux / WSL 用户参见[烧录与升级](wiki/Flash.md)。
+- **已有可用的 OTA 控制页**　在「设置 → 固件升级」上传上方下载的默认固件。保持供电，等设备自动重启后刷新页面，核对版本。详见[网页 OTA](wiki/Flash.md#网页-ota)。
+- **首次配网**　连接设备的 `A1_` 开头的热点，在浏览器打开 `http://192.168.4.1/`，选择家中的 2.4 GHz Wi-Fi。支持**WPA2-PSK (AES)** 或 **WPA2/WPA3 混合模式**。连上后，在路由器中查看设备 IP，用该地址打开控制页。面板按键和智能联动设置见[使用与配网](wiki/Usage.md)。
 
-## 网页 OTA 升级
+## 开发与维护
 
-适用于 A1 能正常启动并打开当前控制页的情况。选择与硬件和网页配色对应的 **`FX_A1_v2.1*.ota.bin`**。带 `-no-dht11` 的版本适用于未接温湿度传感器的设备。
+固件可在 Linux 或 WSL 下从源码构建。本地构建先生成 `.bin`，再用补丁脚本生成带巴法 P‑256 补丁的 `.ota.bin`。完整命令见[编译与打包](wiki/Build.md)。
 
-1. 让电脑或手机和 A1 在同一局域网，用当前设备 IP 打开控制页。
-2. 打开「设置 → 固件升级」，选择对应的 `.ota.bin`，点击「上传固件」并确认。
-3. 等设备确认接收并自动重启，期间保持供电。上传进度只是传输进度，看到「设备已重启」后再刷新页面。
-4. 在设置页确认显示目标版本。如果原 IP 打不开，先在路由器查看新分配的地址。升级中断或设备未确认完整接收时，刷新后重新上传；设备无法打开网页时，使用下方的 ST-Link 流程。
-
-## ST-Link 烧录
-
-适用于首次刷写兼容固件、设备无法进入网页或 OTA 失败后的恢复。常规烧录只写**分区 2（内核和应用）**。推荐显式指定上面生成的 `.ota.bin`，这样 ST-Link 和网页 OTA 使用同一个含巴法 P‑256 补丁的镜像。同次构建输出的 `.bin` 与 `.ota.bin` 内容一致。
-
-### 准备与接线
-
-- 准备 ST-Link 和已验证的 A1 烧录资产。将 OpenOCD 配置、`flash_prog.elf` 与 `sflash_write.tcl` 放在项目根目录的 `STLINK烧录/` 下。Linux 或 WSL 还需要系统可执行的 OpenOCD。
-- 拔掉 A1 市电后再接线。使用板卡对应的安全低压供电，连接 **GND、SWDIO、SWCLK、VTref**。VTref 是目标电平检测，不能当成板子供电输出。核对具体 ST-Link 和板卡标注再上电。
-
-### Linux / WSL
-
-在 WSL 2 下先在 Windows 终端运行 `usbipd list` 找到 ST-Link 的 BUSID，再执行 `usbipd attach --wsl --busid <BUSID>`，然后在 WSL 中用 `lsusb` 确认识别。
-
-从固件仓库根目录执行：
-
-```bash
-./flash_stlink.sh --probe
-./flash_stlink.sh dist/FX_A1_v2.1.ota.bin
-```
-
-探测时应识别到 SWD 目标，烧录时检查脚本是否成功退出以及日志中的写入结果。Firefly 或无传感器版请把命令里的文件名换成实际包名。
-
-### Windows
-
-使用已有的 Windows ST-Link 烧录资产，在 PowerShell 中执行：
-
-```powershell
-Set-Location .\STLINK烧录
-.\flash_bin.bat ..\dist\FX_A1_v2.1.ota.bin
-```
-
-检查 `log_kernel.txt` 中是否有 `Result: OK`。烧完后关闭低压电源、拔掉 SWD 线，再让 A1 正常上电。打开网页核对版本和配网状态。
-
-`--full` 会写入 boot、内核和 ATE 三个分区，仅在确认需要完整恢复、且已有匹配的 `all.bin` 时使用：
-
-```bash
-./flash_stlink.sh --full /path/to/all.bin
-```
-
-## 目录说明
-
-| 目录 | 用途 |
+| 入口 | 内容 |
 | --- | --- |
-| `a1/` | 固件应用，包含启动入口、MiCO 配置和编译清单。 |
-| `a1/core/` | 设备配置、滤芯寿命和定时任务。 |
-| `a1/hardware/` | 风机、触摸面板、灯环和可选 DHT11 的硬件驱动。 |
-| `a1/network/` | Wi-Fi 配网、通用 MQTT 会话，以及独立的 HA 和巴法实现。 |
-| `a1/web/` | 板端 HTTP 接口、OTA 写入和网页资源嵌入。 |
-| `a1/web/ui/` | 控制页、配网页、主图和图标。`firefly/` 只存配色，两版共用网页结构与交互。 |
-| `docs/` | 发布版的编译环境等维护文档。 |
-| `kernel/` | 发布内核的生成说明和本地生成的 WPA2 内核。`kernel/patches/` 保存内核补丁源码。 |
-| `patches/` | `setup.sh` 应用到 MiCO SDK 的兼容补丁。 |
-| `tools/` | 内核生成、P‑256 OTA 打包和网页预览工具。`tools/web-preview/` 提供本地模拟、导入前预览和资源压缩。 |
-| `mico-os/` | `setup.sh` 准备的本地第三方 SDK。 |
-| `tools/py27/` | MiCO 构建所需的本地 Python 2.7 环境或链接。 |
-| `build/`、`dist/` | 前者放编译中间文件，后者放打包固件和本地发布产物。 |
-| `STLINK烧录/` | 自行准备的 ST-Link 烧录资产，可供 Windows 烧录和 Linux／WSL 脚本使用。 |
-| `.cache/` | 本地下载缓存，例如基础固件或工具链安装包。 |
+| [固件源码](a1/) | 设备控制、硬件驱动、网络通信和网页服务 |
+| [网页维护说明](tools/web-preview/README.md) | 本地预览、修改与导出控制页 |
+| [功能与界面](wiki/Features.md) | 手机与桌面截图、定时、氛围灯及设置页 |
+| [故障排查](wiki/Troubleshooting.md) | 编译、烧录、配网与设备连接问题 |
 
-SDK、Python 环境、生成的内核和固件、烧录资产及缓存均由 Git 忽略。根目录的 `setup.sh`、`build.sh`、`pack.sh` 和 `flash_stlink.sh` 分别负责环境准备、编译、打包和 ST-Link 烧录。
+## 致谢
 
-## 使用
+感谢以下项目的作者和维护者为斐讯 A1 固件开发提供的代码、固件和技术资料。
 
-- 未配置 Wi-Fi 时，连接设备的 `A1_` 配网热点，在浏览器打开 `http://192.168.4.1/`。
-- 短按面板 Wi-Fi 键循环切换灯效。长按约 5 秒清除 Wi-Fi 配置并进入配网。
-- 网页设置中可分别启用 HA 和小爱。HA 填写局域网 Broker，小爱填写巴法私钥。巴法默认使用固件内置 CA。
-
-网页源码在 `a1/web/ui/`，本地预览见 [网页维护说明](tools/web-preview/README.md)。
+| 项目 | 仓库地址 | 在本项目中的作用 | 上游许可说明 |
+| --- | --- | --- | --- |
+| fx-a1-fw | [doubleloves/fx-a1-fw](https://github.com/doubleloves/fx-a1-fw) | 本项目的上游固件工程 | 仓库未附 `LICENSE` 文件。其 README 写明“应用层源码可视为 MIT”。 |
+| zA1 | [a2633063/zA1](https://github.com/a2633063/zA1) | 斐讯 A1 早期第三方固件。本项目从其 v0.3.1 公开发布的固件镜像中提取前 `0x75000` 字节作为基础内核。 | 仓库未附 `LICENSE` 文件。仓库描述注明“源码不开源，只提供 release 和讨论”。 |
+| MiCO SDK | [MXCHIP/mico-os](https://github.com/MXCHIP/mico-os) | 提供固件运行环境 | 仓库无统一许可文件，各组件适用各自条款。FreeRTOS（MIT）、lwIP（BSD-3-Clause）、mbedTLS（Apache-2.0）、hostap 的 base64 实现（GPL-2.0 或 BSD 双许可）、Microchip ASF（Apache-2.0）。 |
+| esphome-phicomm-m1 | [gitercn/esphome-phicomm-m1](https://github.com/gitercn/esphome-phicomm-m1) | RTL8710B 内存优化和通信协议的技术参考 | GPL-3.0 |
